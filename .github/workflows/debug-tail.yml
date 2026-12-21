@@ -1,0 +1,21 @@
+name: Debug tail
+on: workflow_dispatch
+jobs:
+  tail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tail worker and curl it
+        run: |
+          npm i -g wrangler@latest
+          (timeout 45 wrangler tail lunaprobe --format pretty > tail.log 2>&1 &)
+          sleep 8
+          curl -i https://lunaprobe.2653739906.workers.dev/ || true
+          sleep 40
+          cat tail.log
