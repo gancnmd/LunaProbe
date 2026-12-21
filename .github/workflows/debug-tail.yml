@@ -20,16 +20,16 @@ jobs:
           cache: pnpm
       - name: Patch, build, deploy, curl
         run: |
-          sed -n '100,125p' backend/src/index.ts
           python3 - <<'PY'
           import pathlib
           p=pathlib.Path('backend/src/index.ts')
           s=p.read_text()
+          s=s.replace('config.initDb(env);', 'try { config.initDb(env); } catch(e:any) { return new Response("CONFIG_ERROR: "+(e?.stack||e), {status:500}); }', 1)
           s=s.replace('const initResult = await seed.checkAndInitializeDatabase(env.DB);', 'let initResult; try { initResult = await seed.checkAndInitializeDatabase(env.DB); } catch(e:any) { return new Response("INIT_ERROR: "+(e?.stack||e), {status:500}); }')
           s=s.replace('return app.fetch(request, env, ctx);', 'try { return await app.fetch(request, env, ctx); } catch(e:any) { return new Response("FETCH_ERROR: "+(e?.stack||e), {status:500}); }')
           p.write_text(s)
           PY
-          grep -n "INIT_ERROR\|FETCH_ERROR" backend/src/index.ts
+          grep -n "CONFIG_ERROR\|INIT_ERROR\|FETCH_ERROR" backend/src/index.ts
           pnpm install --frozen-lockfile
           pnpm run build
           sed -i "s/\${D1_DATABASE_NAME}/$D1_DATABASE_NAME/g; s/\${D1_DATABASE_ID}/$D1_DATABASE_ID/g" wrangler.toml
