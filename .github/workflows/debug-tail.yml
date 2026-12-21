@@ -11,29 +11,32 @@ jobs:
       D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: pnpm
-      - name: Minimal worker test
+      - name: Minimal no-assets test
         run: |
           cat > backend/src/index.ts <<'TS'
           export default {
             async fetch(request: Request, env: any) {
-              const keys = Object.keys(env || {}).sort().join(',');
-              let db = 'no-db';
-              try { const r = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first(); db = 'users=' + r.c; } catch (e: any) { db = 'db-error:' + (e?.message || e); }
-              return new Response('MINIMAL_OK keys=' + keys + ' ' + db, { headers: { 'content-type': 'text/plain' } });
+              return new Response('MINIMAL_OK keys=' + Object.keys(env || {}).sort().join(','), { headers: { 'content-type': 'text/plain' } });
             },
             async scheduled() {}
           };
           TS
-          pnpm install --frozen-lockfile
-          pnpm run build
-          sed -i "s/\${D1_DATABASE_NAME}/$D1_DATABASE_NAME/g; s/\${D1_DATABASE_ID}/$D1_DATABASE_ID/g" wrangler.toml
-          npx wrangler deploy
+          cat > wrangler.toml <<EOF
+          name = "lunaprobe"
+          main = "backend/src/index.ts"
+          compatibility_date = "2025-03-10"
+          compatibility_flags = ["nodejs_compat"]
+          workers_dev = true
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$D1_DATABASE_NAME"
+          database_id = "$D1_DATABASE_ID"
+          EOF
+          cat wrangler.toml
+          npm i -g wrangler@latest
+          wrangler deploy
           sleep 5
           curl -i https://lunaprobe.2653739906.workers.dev/ || true
