@@ -14,8 +14,9 @@ jobs:
       - name: Tail worker and curl it
         run: |
           npm i -g wrangler@latest
-          (timeout 45 wrangler tail lunaprobe --format pretty > tail.log 2>&1 &)
-          sleep 8
+          timeout 70 wrangler tail lunaprobe --format json > tail.log 2>&1 &
+          for i in $(seq 1 30); do grep -q Connected tail.log && break; sleep 1; done
+          cat tail.log
           curl -i https://lunaprobe.2653739906.workers.dev/ || true
-          sleep 40
+          sleep 25
           cat tail.log
