@@ -1,8 +1,8 @@
 name = "lunaprobe"
 main = "backend/src/index.ts"
-compatibility_date = "2025-03-10"
+compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
-minify = true
+minify = false
 
 [triggers]
 crons = ["* * * * *"]
@@ -19,7 +19,9 @@ not_found_handling = "single-page-application"
 
 [observability]
 enabled = true
+head_sampling_rate = 1
 
 [observability.logs]
 enabled = true
 invocation_logs = true
+head_sampling_rate = 1
