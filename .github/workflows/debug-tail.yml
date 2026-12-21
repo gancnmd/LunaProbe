@@ -18,18 +18,19 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-      - name: Patch, build, deploy, curl
+      - name: Minimal worker test
         run: |
-          python3 - <<'PY'
-          import pathlib
-          p=pathlib.Path('backend/src/index.ts')
-          s=p.read_text()
-          s=s.replace('config.initDb(env);', 'try { config.initDb(env); } catch(e:any) { return new Response("CONFIG_ERROR: "+(e?.stack||e), {status:500}); }', 1)
-          s=s.replace('const initResult = await seed.checkAndInitializeDatabase(env.DB);', 'let initResult; try { initResult = await seed.checkAndInitializeDatabase(env.DB); } catch(e:any) { return new Response("INIT_ERROR: "+(e?.stack||e), {status:500}); }')
-          s=s.replace('return app.fetch(request, env, ctx);', 'try { return await app.fetch(request, env, ctx); } catch(e:any) { return new Response("FETCH_ERROR: "+(e?.stack||e), {status:500}); }')
-          p.write_text(s)
-          PY
-          grep -n "CONFIG_ERROR\|INIT_ERROR\|FETCH_ERROR" backend/src/index.ts
+          cat > backend/src/index.ts <<'TS'
+          export default {
+            async fetch(request: Request, env: any) {
+              const keys = Object.keys(env || {}).sort().join(',');
+              let db = 'no-db';
+              try { const r = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first(); db = 'users=' + r.c; } catch (e: any) { db = 'db-error:' + (e?.message || e); }
+              return new Response('MINIMAL_OK keys=' + keys + ' ' + db, { headers: { 'content-type': 'text/plain' } });
+            },
+            async scheduled() {}
+          };
+          TS
           pnpm install --frozen-lockfile
           pnpm run build
           sed -i "s/\${D1_DATABASE_NAME}/$D1_DATABASE_NAME/g; s/\${D1_DATABASE_ID}/$D1_DATABASE_ID/g" wrangler.toml
