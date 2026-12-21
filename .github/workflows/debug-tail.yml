@@ -18,14 +18,14 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-      - name: Patch fetch with error capture, build, deploy, curl
+      - name: Patch, build, deploy, curl
         run: |
-          grep -n "ASSETS\|checkAndInitialize\|app.fetch" backend/src/index.ts
+          sed -n '100,125p' backend/src/index.ts
           python3 - <<'PY'
           import pathlib
           p=pathlib.Path('backend/src/index.ts')
           s=p.read_text()
-          s=s.replace('await seed.checkAndInitializeDatabase(env);', 'try { await seed.checkAndInitializeDatabase(env); } catch(e:any) { return new Response("INIT_ERROR: "+(e?.stack||e), {status:500}); }')
+          s=s.replace('const initResult = await seed.checkAndInitializeDatabase(env.DB);', 'let initResult; try { initResult = await seed.checkAndInitializeDatabase(env.DB); } catch(e:any) { return new Response("INIT_ERROR: "+(e?.stack||e), {status:500}); }')
           s=s.replace('return app.fetch(request, env, ctx);', 'try { return await app.fetch(request, env, ctx); } catch(e:any) { return new Response("FETCH_ERROR: "+(e?.stack||e), {status:500}); }')
           p.write_text(s)
           PY
@@ -36,4 +36,3 @@ jobs:
           npx wrangler deploy
           sleep 5
           curl -i https://lunaprobe.2653739906.workers.dev/ || true
-          curl -i https://lunaprobe.2653739906.workers.dev/api/auth/me || true
